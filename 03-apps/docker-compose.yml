@@ -1,0 +1,18 @@
+name: homelab-apps
+services:
+  new-api:
+    image: ${NEW_API_IMAGE:?set NEW_API_IMAGE}
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ}
+      SQL_DSN: "${MYSQL_USER:?set MYSQL_USER}:${MYSQL_PASSWORD:?set MYSQL_PASSWORD}@tcp(mysql:3306)/${MYSQL_DATABASE:?set MYSQL_DATABASE}"
+      REDIS_CONN_STRING: "redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@redis:6379"
+      SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET}
+    volumes:
+      - ${DATA_ROOT:?set DATA_ROOT}/new-api:/data
+    networks: [homelab_net]
+
+networks:
+  homelab_net:
+    name: ${NETWORK_NAME:?set NETWORK_NAME}
+    external: true

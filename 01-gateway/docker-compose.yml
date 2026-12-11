@@ -1,0 +1,39 @@
+# 固定网关层的 Compose 项目名。
+name: homelab-gateway
+services:
+  # 根据 nginx.conf 将入口请求反向代理到相应的后端服务。
+  nginx:
+    image: nginx:stable-alpine
+    # 容器退出或 Docker 重启后自动恢复，手动停止时保持停止。
+    restart: unless-stopped
+    environment:
+      # 使用全局配置中的时区。
+      TZ: ${TZ}
+    ports:
+      # 将宿主机指定 IP 和端口映射到容器的 HTTP 80 端口，默认绑定 127.0.0.1:8080。
+      - "${GATEWAY_BIND_IP}:${GATEWAY_PORT}:80"
+    volumes:
+      # 将仓库里的 Nginx 配置只读挂载到容器。
+      - ./config/nginx.conf:/etc/nginx/nginx.conf:ro
+    networks: [homelab_net]
+
+  # Portainer CE 提供 Docker 网页管理界面。
+  portainer:
+    image: portainer/portainer-ce:lts
+    restart: unless-stopped
+    ports:
+      # HTTPS 管理端口只绑定宿主机的回环地址，可通过 SSH 转发访问。
+      - "127.0.0.1:${PORTAINER_PORT}:9443"
+    volumes:
+      # 通过宿主机的 Docker socket 查看和管理本机容器。
+      - /var/run/docker.sock:/var/run/docker.sock
+      # 持久化账号和配置，容器重建后仍可读取。
+      - ${DATA_ROOT:?set DATA_ROOT}/portainer:/data
+    networks: [homelab_net]
+
+networks:
+  homelab_net:
+    # 两个服务接入 00-network 创建的公共网络，实际网络名由 .env.global 提供。
+    name: ${NETWORK_NAME:?set NETWORK_NAME}
+    # 网关只接入已有网络。网络不存在时部署会报错，关闭网关时也会保留此网络。
+    external: true

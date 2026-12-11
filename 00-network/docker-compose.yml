@@ -1,0 +1,23 @@
+# 为公共网络初始化层固定 Compose 项目名。
+name: homelab-network
+services:
+  # make init 调用 Compose 时，Compose 会先创建网络，再启动这个一次性占位容器。
+  network-init:
+    image: busybox:1.37
+    # true 立即以状态码 0 退出，且容器不会自动重启。看到 Exited (0) 属于正常现象。
+    command: ["true"]
+    restart: "no"
+    # 使用下方 networks 中的配置键将容器接入网络。
+    networks: [homelab_net]
+
+networks:
+  homelab_net:
+    # Docker 中的实际网络名由 .env.global 提供。其他层通过 external: true 接入同名网络。
+    # ${变量:?提示} 表示变量未设置或为空时，Compose 会报错。
+    name: ${NETWORK_NAME:?set NETWORK_NAME}
+    # 桥接网络用于同一台 Docker 主机上的容器通信。
+    driver: bridge
+    ipam:
+      config:
+        # Docker 从该网段分配容器 IP。请避开局域网、VPN 和已有 Docker 网络的网段。
+        - subnet: ${NETWORK_SUBNET:?set NETWORK_SUBNET}

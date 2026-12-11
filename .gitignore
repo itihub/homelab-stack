@@ -1,0 +1,7 @@
+.env
+.env.*
+!.env.example
+!.env.global.example
+*.tmp
+*.swp
+.DS_Store
