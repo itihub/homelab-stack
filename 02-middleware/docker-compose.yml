@@ -9,8 +9,8 @@ services:
       # 首次初始化空数据目录时设置 root 密码。业务库和账号按需手动创建。
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD}
     volumes:
-      # 将数据库文件保存在宿主机上，容器重建后可继续使用。
-      - ${DATA_ROOT:?set DATA_ROOT}/mysql:/var/lib/mysql
+      # 在 Docker 命名卷中保存数据库文件，容器重建后可继续使用。
+      - mysql-data:/var/lib/mysql
     healthcheck:
       # 检查正式 MySQL 实例是否接受 TCP 连接，首次初始化用的临时实例只监听 Unix socket。
       # mysqladmin ping 检查服务存活。即使被拒绝认证，只要服务有响应也会返回成功。
@@ -32,9 +32,9 @@ services:
     # 加载挂载的配置文件，并要求客户端使用密码认证。
     command: ["redis-server", "/usr/local/etc/redis/redis.conf", "--requirepass", "${REDIS_PASSWORD:?set REDIS_PASSWORD}"]
     volumes:
-      # 只读挂载 Redis 配置，将 AOF 等数据文件写入宿主机的数据目录。
+      # 只读挂载 Redis 配置，将 AOF 等数据文件写入 Docker 命名卷。
       - ./config/redis.conf:/usr/local/etc/redis/redis.conf:ro
-      - ${DATA_ROOT:?set DATA_ROOT}/redis:/data
+      - redis-data:/data
     healthcheck:
       # 认证后发送 PING，收到 PONG 才判定为健康。
       test: ["CMD-SHELL", "redis-cli ping | grep -qx PONG"]
@@ -51,8 +51,8 @@ services:
       # 首次初始化时设置 postgres 管理员密码，业务库和账号按需手动创建。
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
     volumes:
-      # PostgreSQL 18 的官方镜像在此目录下按主版本存放数据。
-      - ${DATA_ROOT:?set DATA_ROOT}/postgresql:/var/lib/postgresql
+      # 将 PostgreSQL 18 按主版本组织的数据目录保存到 Docker 命名卷。
+      - postgresql-data:/var/lib/postgresql
     healthcheck:
       # 用 TCP 探测正式实例是否就绪，跳过首次初始化时仅监听 Unix socket 的临时实例。
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "postgres"]
@@ -61,6 +61,11 @@ services:
       retries: 12
       start_period: 60s
     networks: [homelab_net]
+
+volumes:
+  mysql-data:
+  redis-data:
+  postgresql-data:
 
 networks:
   homelab_net:

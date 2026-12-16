@@ -26,7 +26,7 @@
    done
    ```
 
-   - 在 `.env.global` 确认 `DATA_ROOT` 是**远端**数据盘上的绝对路径，`NETWORK_SUBNET` 与局域网、VPN 及现有 Docker 网段互不重叠。时区默认 `Asia/Shanghai`。
+   - 在 `.env.global` 确认 `NETWORK_SUBNET` 与局域网、VPN 及现有 Docker 网段互不重叠。时区默认 `Asia/Shanghai`。
    - 在 `02-middleware/.env` 填写 `MYSQL_ROOT_PASSWORD`、`REDIS_PASSWORD` 和 `POSTGRES_PASSWORD`。每个值可独立运行一次 `openssl rand -hex 32` 生成。已有部署补充 `POSTGRES_PASSWORD` 即可。
    - 在 `03-apps/.env` 填写计划使用的库名、用户名和应用专用密码。复制中间件的 `REDIS_PASSWORD`，并独立生成 `SESSION_SECRET`。随机十六进制密码可直接用于数据库连接串和 Redis URL。
 
@@ -78,7 +78,7 @@
 | `make restart s=gateway` | 同步配置并重启现有容器，适合重新读取 `nginx.conf` 等挂载文件 |
 | `make ps s=apps` | 查看远端项目的容器状态 |
 | `make logs s=apps` | 显示最近 100 行并跟踪日志，按 Ctrl+C 退出 |
-| `make down s=apps` | 移除该层容器，绑定挂载的数据保留在远端 |
+| `make down s=apps` | 移除该层容器，命名卷及其数据保留在远端 |
 
 每个操作都支持编号目录和唯一简称。没有 Make 时可直接运行 `./deploy.sh 02-middleware pull`。修改容器环境变量、端口或镜像后用 `deploy`；仅修改挂载文件内容时用 `restart` 让进程重新读取。单实例服务重建期间可能短暂中断。
 
@@ -106,9 +106,25 @@ CREATE DATABASE app_db OWNER app_user;
 
 - `deploy.sh` 默认连接 SSH 别名 `homelab`，编排文件放在远端登录用户的 `~/stacks`。可按次覆盖，例如 `REMOTE_HOST=lab REMOTE_BASE_DIR=/srv/stacks make deploy s=apps`。路径支持绝对路径或相对家目录的路径，目录名使用字母、数字、下划线、点和短横线。
 - `up`、`pull`、`restart` 同步全局变量、目标层的私有变量、Compose 文件和配置文件。Compose 先加载 `.env.global`，再加载层内的 `.env`，后者可覆盖同名全局值。远端真实环境文件权限设为 `600`。`ps`、`logs`、`down` 使用已部署的配置。
-- **远端每个 Stack 的编排目录专供 rsync 使用。** 同步使用 `--delete` 清理本地已删除的文件。数据库、应用数据和备份请放在编排目录之外。默认持久化子目录为 `${DATA_ROOT}/{mysql,redis,postgresql,new-api,portainer}`。
+- **远端每个 Stack 的编排目录专供 rsync 使用。** 同步使用 `--delete` 清理本地已删除的文件。备份请放在编排目录之外。
 - `.gitignore` 忽略真实环境文件，模板可提交。保留一份安全的环境文件备份；已有 MySQL 或 PostgreSQL 数据目录的密码变更需要先在数据库中改密，再更新相关环境文件。
 - 回退配置时可用 `git restore --source=<提交号> -- <文件路径>`，检查差异后重新部署对应层。需要精确回退镜像时，在配置中固定镜像版本或 digest，并单独备份数据库。
+
+### Docker 命名卷
+
+Compose 在远端创建命名卷，并以默认项目名作为前缀。可以在远端运行 `docker volume ls` 查看。
+
+| 服务 | 默认卷名 | 容器路径 |
+| --- | --- | --- |
+| Portainer | `homelab-gateway_portainer-data` | `/data` |
+| MySQL | `homelab-middleware_mysql-data` | `/var/lib/mysql` |
+| Redis | `homelab-middleware_redis-data` | `/data` |
+| PostgreSQL | `homelab-middleware_postgresql-data` | `/var/lib/postgresql` |
+| New API | `homelab-apps_new-api-data` | `/data` |
+
+重建容器或执行 `make down` 会保留这些卷。执行 `docker compose down -v` 会删除该项目的命名卷及数据。Nginx 和 Redis 的配置文件继续从编排目录只读挂载，Portainer 继续挂载 Docker socket。
+
+**从宿主机目录迁移时**，新卷需要单独恢复数据，旧 `DATA_ROOT` 目录里的数据会留在原处。重新部署前先备份已有数据，并安排停机恢复。MySQL 和 PostgreSQL 可分别用 `mysqldump` 和 `pg_dump` 导出，Redis、Portainer 和 New API 可停写后备份各自的数据目录。确认数据恢复成功后再让应用接入。
 
 ## 扩展服务
 

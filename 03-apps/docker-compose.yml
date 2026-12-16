@@ -9,8 +9,12 @@ services:
       REDIS_CONN_STRING: "redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@redis:6379"
       SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET}
     volumes:
-      - ${DATA_ROOT:?set DATA_ROOT}/new-api:/data
+      # 将 New API 在 /data 下写入的文件保存到 Docker 命名卷。
+      - new-api-data:/data
     networks: [homelab_net]
+
+volumes:
+  new-api-data:
 
 networks:
   homelab_net:

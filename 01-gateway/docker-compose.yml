@@ -27,9 +27,12 @@ services:
     volumes:
       # 通过宿主机的 Docker socket 查看和管理本机容器。
       - /var/run/docker.sock:/var/run/docker.sock
-      # 持久化账号和配置，容器重建后仍可读取。
-      - ${DATA_ROOT:?set DATA_ROOT}/portainer:/data
+      # 在 Docker 命名卷中保存账号和配置，容器重建后仍可读取。
+      - portainer-data:/data
     networks: [homelab_net]
+
+volumes:
+  portainer-data:
 
 networks:
   homelab_net:
