@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | `00-network/` | 创建公共网络，默认名为 `homelab_net` | 一次性容器 `network-init` 执行成功后退出，`Exited (0)` 属于正常状态 |
 | `01-gateway/` | Nginx 反向代理、Portainer CE | 远端回环地址上的 HTTP 8080 和 HTTPS 9443 |
-| `02-middleware/` | MySQL 8.4、Redis 7（启用 AOF）、PostgreSQL 18 | Docker 网络内的 `mysql:3306`、`redis:6379`、`postgresql:5432` |
+| `02-middleware/` | MySQL 8.4、Redis 7（启用 AOF）、PostgreSQL 18 | Docker 宿主机回环地址的 `3306`、`6379`、`5432` |
 | `03-apps/` | New API | Nginx 转发至 `new-api:3000` |
 
 ## 首次部署
@@ -83,6 +83,22 @@
 每个操作都支持编号目录和唯一简称。没有 Make 时可直接运行 `./deploy.sh 02-middleware pull`。修改容器环境变量、端口或镜像后用 `deploy`；仅修改挂载文件内容时用 `restart` 让进程重新读取。单实例服务重建期间可能短暂中断。
 
 `make deploy` 的 `service` 参数可以指定一个或多个 Compose 服务名，多个名称用空格分隔，例如 `service="mysql redis"`。也可以直接运行 `./deploy.sh middleware up mysql redis`。省略 `service` 会启动这一层的全部服务。即使只选择部分服务，Compose 仍会解析整份文件，因此该层的必填变量都需要配置。
+
+## 连接中间件
+
+| 服务 | Docker 宿主机默认地址 | 容器间连接地址 |
+| --- | --- | --- |
+| MySQL | `127.0.0.1:3306` | `mysql:3306` |
+| Redis | `127.0.0.1:6379` | `redis:6379` |
+| PostgreSQL | `127.0.0.1:5432` | `postgresql:5432` |
+
+可在 `02-middleware/.env` 中用 `MYSQL_PORT`、`REDIS_PORT` 和 `POSTGRES_PORT` 修改宿主机端口。留空时使用上表默认值。同一 Docker 网络中的连接地址保持上表所列的服务名和容器端口。若需要允许局域网直连，可将 `MIDDLEWARE_BIND_IP` 改为 Docker 宿主机的局域网 IP，再重新部署对应服务。
+
+通过 SSH 从本机连接远端中间件时，可执行以下命令，再用客户端连接本机对应端口。MySQL 使用已授权的业务账号。
+
+```bash
+ssh -N -L 3306:127.0.0.1:3306 -L 6379:127.0.0.1:6379 -L 5432:127.0.0.1:5432 homelab
+```
 
 ## 为应用创建 PostgreSQL 数据库
 

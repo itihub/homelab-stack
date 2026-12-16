@@ -8,6 +8,9 @@ services:
       TZ: ${TZ}
       # 首次初始化空数据目录时设置 root 密码。业务库和账号按需手动创建。
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD}
+    ports:
+      # 默认仅在 Docker 宿主机回环地址发布 MySQL。
+      - "${MIDDLEWARE_BIND_IP:-127.0.0.1}:${MYSQL_PORT:-3306}:3306"
     volumes:
       # 在 Docker 命名卷中保存数据库文件，容器重建后可继续使用。
       - mysql-data:/var/lib/mysql
@@ -31,6 +34,8 @@ services:
       REDISCLI_AUTH: ${REDIS_PASSWORD:?set REDIS_PASSWORD}
     # 加载挂载的配置文件，并要求客户端使用密码认证。
     command: ["redis-server", "/usr/local/etc/redis/redis.conf", "--requirepass", "${REDIS_PASSWORD:?set REDIS_PASSWORD}"]
+    ports:
+      - "${MIDDLEWARE_BIND_IP:-127.0.0.1}:${REDIS_PORT:-6379}:6379"
     volumes:
       # 只读挂载 Redis 配置，将 AOF 等数据文件写入 Docker 命名卷。
       - ./config/redis.conf:/usr/local/etc/redis/redis.conf:ro
@@ -50,6 +55,8 @@ services:
       TZ: ${TZ}
       # 首次初始化时设置 postgres 管理员密码，业务库和账号按需手动创建。
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    ports:
+      - "${MIDDLEWARE_BIND_IP:-127.0.0.1}:${POSTGRES_PORT:-5432}:5432"
     volumes:
       # 将 PostgreSQL 18 按主版本组织的数据目录保存到 Docker 命名卷。
       - postgresql-data:/var/lib/postgresql
@@ -69,7 +76,7 @@ volumes:
 
 networks:
   homelab_net:
-    # 各服务通过公共网络提供连接，无需发布宿主机端口。
+    # 同一 Docker 网络中的容器可继续使用服务名和容器端口连接。
     name: ${NETWORK_NAME:?set NETWORK_NAME}
     # 先由 00-network 创建。停止中间件层并执行 down 时会保留此网络。
     external: true
