@@ -22,8 +22,8 @@ services:
     image: portainer/portainer-ce:lts
     restart: unless-stopped
     ports:
-      # HTTPS 管理端口只绑定宿主机的回环地址，可通过 SSH 转发访问。
-      - "127.0.0.1:${PORTAINER_PORT}:9443"
+      # HTTPS 管理端口与 Nginx 共用宿主机绑定地址，模板默认使用回环地址。
+      - "${GATEWAY_BIND_IP}:${PORTAINER_PORT}:9443"
     volumes:
       # 通过宿主机的 Docker socket 查看和管理本机容器。
       - /var/run/docker.sock:/var/run/docker.sock

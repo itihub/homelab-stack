@@ -66,7 +66,7 @@
    ssh -N -L 8080:127.0.0.1:8080 -L 9443:127.0.0.1:9443 homelab
    ```
 
-   打开 [New API](http://localhost:8080) 完成初始化，再打开 [Portainer](https://localhost:9443) 创建管理员账号。Portainer 首次使用自签名证书，并通过远端 Docker socket 管理容器。若需要从局域网访问 New API，将 `01-gateway/.env` 中的 `GATEWAY_BIND_IP` 改为远端主机的局域网地址，重新部署 gateway。
+   打开 [New API](http://localhost:8080) 完成初始化，再打开 [Portainer](https://localhost:9443) 创建管理员账号。Portainer 首次使用自签名证书，并通过远端 Docker socket 管理容器。若将 `01-gateway/.env` 中的 `GATEWAY_BIND_IP` 改为远端主机的局域网地址并重新部署 gateway，Nginx 和 Portainer 的端口都会发布到该地址。
 
 ## 日常操作
 
